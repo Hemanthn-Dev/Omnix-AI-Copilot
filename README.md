@@ -92,6 +92,12 @@ The test configuration uses an in-memory H2 database when the test profile is ac
 
 ![Auto Rename Feature](https://github.com/user-attachments/assets/358a4e08-c647-4f92-9eb9-6d147c9afcb8)
 
+## Security status and limitations
+
+This repository is a learning project, not a production-ready multi-user service. The current API does not implement user authentication or per-user session ownership. Do not deploy it on a public network or use it to store private conversations until authentication, authorization, CSRF protection where applicable, rate limiting, and production deployment controls have been implemented and reviewed.
+
+The API key is sent to Gemini in the `x-goog-api-key` request header. Do not enable HTTP request/response logging that records authorization or API-key headers.
+
 ## Security note
 
 If a credential was ever committed to this public repository, rotate or revoke it immediately. Removing it from the latest version does not remove it from Git history.
