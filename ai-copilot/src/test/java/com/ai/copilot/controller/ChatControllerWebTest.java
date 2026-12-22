@@ -70,6 +70,38 @@ public class ChatControllerWebTest {
     }
 
     @Test
+    @Test
+    void unauthenticatedApiRequestReturnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/copilot/sessions").with(anonymous()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void userCannotReadAnotherUsersSession() throws Exception {
+        ChatSession other = new ChatSession();
+        other.setSessionId("private-to-bob");
+        other.setTitle("Bob private chat");
+        other.setOwnerUsername("bob");
+        other.setCreatedAt(Instant.now());
+        chatSessionRepository.save(other);
+        mockMvc.perform(get("/api/copilot/history/" + other.getSessionId()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void userCannotDeleteAnotherUsersSession() throws Exception {
+        ChatSession other = new ChatSession();
+        other.setSessionId("private-to-bob-delete");
+        other.setTitle("Bob private chat");
+        other.setOwnerUsername("bob");
+        other.setCreatedAt(Instant.now());
+        chatSessionRepository.save(other);
+        mockMvc.perform(delete("/api/copilot/delete/" + other.getSessionId()).with(csrf()))
+                .andExpect(status().isNotFound());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                chatSessionRepository.findBySessionIdAndOwnerUsername(other.getSessionId(), "bob").isPresent());
+    }
+
     void historyWithSessionIdReturnsMessages() throws Exception {
         mockMvc.perform(get("/api/copilot/history/" + session.getSessionId())
                         .accept(MediaType.APPLICATION_JSON))
