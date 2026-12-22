@@ -102,7 +102,6 @@ public class ChatControllerWebTest {
     }
 
     @Test
-    @Test
     void userCannotRenameAnotherUsersSession() throws Exception {
         ChatSession other = new ChatSession();
         other.setSessionId("private-to-bob-rename");
@@ -134,6 +133,7 @@ public class ChatControllerWebTest {
                 messageRepository.findBySessionIdOrderByTimestampAsc(other.getSessionId()).isEmpty());
     }
 
+    @Test
     void historyWithSessionIdReturnsMessages() throws Exception {
         mockMvc.perform(get("/api/copilot/history/" + session.getSessionId())
                         .accept(MediaType.APPLICATION_JSON))
