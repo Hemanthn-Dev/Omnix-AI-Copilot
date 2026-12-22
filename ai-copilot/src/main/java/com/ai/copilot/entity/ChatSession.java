@@ -17,6 +17,9 @@ public class ChatSession {
     @Column(name = "title", nullable = false, length = 255)
     private String title = "New Chat";
 
+    @Column(name = "owner_username", length = 40)
+    private String ownerUsername;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -39,7 +42,7 @@ public class ChatSession {
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
 
-    public Instant getCreatedAt() { return createdAt; }
+    public String getOwnerUsername() { return ownerUsername; }\n    public void setOwnerUsername(String ownerUsername) { this.ownerUsername = ownerUsername; }\n\n    public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 
     // ===== Debug Log Helper =====
