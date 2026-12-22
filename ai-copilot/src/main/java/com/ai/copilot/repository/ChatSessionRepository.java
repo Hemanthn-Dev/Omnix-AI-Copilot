@@ -13,5 +13,9 @@ public interface ChatSessionRepository extends JpaRepository<ChatSession, Long> 
 
     boolean existsBySessionId(String sessionId);
 
-    void deleteBySessionId(String sessionId);
+    java.util.List<ChatSession> findAllByOwnerUsername(String ownerUsername);
+
+    Optional<ChatSession> findBySessionIdAndOwnerUsername(String sessionId, String ownerUsername);
+
+    void deleteBySessionIdAndOwnerUsername(String sessionId, String ownerUsername);
 }

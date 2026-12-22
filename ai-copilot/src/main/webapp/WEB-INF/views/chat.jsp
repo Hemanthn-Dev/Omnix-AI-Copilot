@@ -1,9 +1,11 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" isELIgnored="true"%>
+<%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
     <title>Omnix — AI CoPilot</title>
+    <sec:csrfMetaTags />
 
     <!-- Highlight.js style + libs for markdown and sanitization -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css">
@@ -297,6 +299,7 @@
     </div>
     <div class="header-actions">
         <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">☰ Open Sidebar</button>
+        <form method="post" action="/logout" style="display:inline;margin-left:8px;"><sec:csrfInput /><button class="sidebar-toggle" type="submit">Sign out</button></form>
     </div>
 </header>
 
@@ -337,6 +340,16 @@
 <div id="toast" style="display:none; position:fixed; right:20px; bottom:18px; background:#111; color:#fff; padding:10px 14px; border-radius:10px;"></div>
 
 <script>
+// Include the session CSRF token on every state-changing same-origin request.
+async function secureFetch(url, options = {}) {
+    const headers = new Headers(options.headers || {});
+    const token = document.querySelector('meta[name="_csrf"]')?.content;
+    const header = document.querySelector('meta[name="_csrf_header"]')?.content;
+    const method = (options.method || "GET").toUpperCase();
+    if (token && header && !["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) headers.set(header, token);
+    return window.fetch(url, { ...options, headers, credentials: "same-origin" });
+}
+
 // ========== State ==========
 let activeSessionId = null;
 let justCreatedSessionId = null;
@@ -435,7 +448,7 @@ async function loadChatSessions(){
     if (!list) return;
     list.innerHTML = '';
     try{
-        const res = await fetch('/api/copilot/sessions');
+        const res = await secureFetch('/api/copilot/sessions');
         if (!res.ok) throw new Error(`Failed: ${res.status}`);
         const sessions = await res.json();
         const validSessions = (sessions || []).filter(s => s && s.sessionId);
@@ -447,7 +460,7 @@ async function loadChatSessions(){
 
 async function updateSessionTitle(sessionId, newTitle) {
   try {
-    const res = await fetch(`/api/copilot/rename/${sessionId}`, {
+    const res = await secureFetch(`/api/copilot/rename/${sessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: newTitle })
@@ -476,7 +489,7 @@ function highlightActiveChat(){ document.querySelectorAll('.chat-item').forEach(
 // ========== Create chat ==========
 async function createNewChat(){
     try{
-        const res = await fetch('/api/copilot/new', { method:'POST' });
+        const res = await secureFetch('/api/copilot/new', { method:'POST' });
         if (!res.ok) throw new Error(`Create failed: ${res.status}`);
         const data = await res.json();
         activeSessionId = data.sessionId;
@@ -499,7 +512,7 @@ async function selectChat(sessionId){
     if (!preserve) clearMessages(); else justCreatedSessionId = null;
 
     try{
-        const res = await fetch('/api/copilot/history/' + encodeURIComponent(sessionId));
+        const res = await secureFetch('/api/copilot/history/' + encodeURIComponent(sessionId));
         if (!res.ok) throw new Error(`Failed to load history: ${res.status}`);
         const messages = await res.json();
         if (!messages || messages.length === 0){
@@ -529,7 +542,7 @@ async function selectChat(sessionId){
 async function deleteChat(sessionId){
     if (!sessionId) return showToast('Invalid session');
     try{
-        const res = await fetch('/api/copilot/delete/' + encodeURIComponent(sessionId), { method:'DELETE' });
+        const res = await secureFetch('/api/copilot/delete/' + encodeURIComponent(sessionId), { method:'DELETE' });
         if (!res.ok) throw new Error(`Delete failed: ${res.status}`);
         if (sessionId === activeSessionId){ clearMessages(); activeSessionId = null; localStorage.removeItem('activeSessionId'); showWelcome(); }
         await loadChatSessions(); showToast('Chat deleted');
@@ -567,7 +580,7 @@ async function sendMessage() {
     document.getElementById('sendBtn').disabled = true;
     showTyping();
 
-    const res = await fetch('/api/copilot/chat', {
+    const res = await secureFetch('/api/copilot/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

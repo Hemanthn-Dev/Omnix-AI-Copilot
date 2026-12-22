@@ -92,11 +92,32 @@ The test configuration uses an in-memory H2 database when the test profile is ac
 
 ![Auto Rename Feature](https://github.com/user-attachments/assets/358a4e08-c647-4f92-9eb9-6d147c9afcb8)
 
-## Security status and limitations
+## Authentication and chat privacy
 
-This repository is a learning project, not a production-ready multi-user service. The current API does not implement user authentication or per-user session ownership. Do not deploy it on a public network or use it to store private conversations until authentication, authorization, CSRF protection where applicable, rate limiting, and production deployment controls have been implemented and reviewed.
+- Users can create an account at `/register` and sign in at `/login`.
+- Passwords are stored as BCrypt hashes, never as plain text.
+- Spring Security protects the chat page and API endpoints with a server-side session.
+- Every chat session is associated with its owner. Listing, reading, sending messages, renaming, and deleting all verify the authenticated username.
+- CSRF protection remains enabled. The JSP sends the CSRF token with state-changing API requests.
+- Signing out invalidates the server-side session and removes the session cookie.
 
-The API key is sent to Gemini in the `x-goog-api-key` request header. Do not enable HTTP request/response logging that records authorization or API-key headers.
+### Existing database migration
+
+The `owner_username` column is nullable so an existing database can be upgraded without deleting old conversations. Sessions created before this feature have no owner and therefore do not appear in any account. To assign those legacy sessions to a trusted account after registering it, run this SQL once with the exact username you registered:
+
+~~~sql
+UPDATE chat_sessions
+SET owner_username = 'your_username'
+WHERE owner_username IS NULL;
+~~~
+
+Do not run that update on a shared database unless you intend to transfer every unowned legacy session to that account.
+
+## Security limitations
+
+This is still a learning project and is not ready for an internet-facing production deployment. Before public deployment, add operational controls such as HTTPS, secure cookie settings, rate limiting, email/account recovery, abuse monitoring, database backups, and a reviewed deployment configuration. Keep dependencies patched and never expose database or Gemini credentials.
+
+The Gemini API key is sent in the `x-goog-api-key` request header. Do not enable HTTP request/response logging that records authorization or API-key headers.
 
 ## Security note
 
