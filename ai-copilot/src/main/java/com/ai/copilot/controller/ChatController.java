@@ -9,155 +9,98 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-
+import java.security.Principal;
 import java.util.*;
 
 @RestController
 @RequestMapping("/api/copilot")
 @Validated
 public class ChatController {
-
     private static final Logger log = LoggerFactory.getLogger(ChatController.class);
     private final ChatService chatService;
 
-    public ChatController(ChatService chatService) {
-        this.chatService = chatService;
+    public ChatController(ChatService chatService) { this.chatService = chatService; }
+
+    @PostMapping(value="/new", produces=MediaType.APPLICATION_JSON_VALUE)
+    public Map<String,String> startNew(Principal principal) {
+        return Map.of("sessionId", chatService.startNewSession(principal.getName()));
     }
 
-    /**  🟢 Create new chat session */
-    @PostMapping(value = "/new", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Map<String, String> startNew() {
-        log.info("🟢 Request to start new chat session");
-        String sessionId = chatService.startNewSession();
-        log.info("✅ New chat session created -> {}", sessionId);
-        return Map.of("sessionId", sessionId);
-    }
-
-    /** 📋 List all chat sessions (typed DTO) */
-    @GetMapping(value = "/sessions", produces = MediaType.APPLICATION_JSON_VALUE)
-    public List<SessionSummary> sessions() {
-        log.debug("📋 Fetching all chat sessions...");
-        List<ChatSession> sessions = chatService.listSessions();
-        log.debug("📋 Found {} chat sessions in DB", sessions.size());
-        sessions.forEach(s -> log.debug("➡️ {}", s.getSessionId()));
-
-        return sessions.stream()
-                .sorted(Comparator.comparing(ChatSession::getCreatedAt).reversed())
+    @GetMapping(value="/sessions", produces=MediaType.APPLICATION_JSON_VALUE)
+    public List<SessionSummary> sessions(Principal principal) {
+        return chatService.listSessions(principal.getName()).stream()
                 .map(s -> new SessionSummary(s.getSessionId(), s.getTitle(), s.getCreatedAt().toString()))
                 .toList();
     }
 
-    /** 📜 Fetch chat history for given session */
-    @GetMapping(value = "/history/{sessionId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> history(@PathVariable String sessionId) {
-        log.debug("📜 Fetching history for session {}", sessionId);
-        List<Message> messages = chatService.getHistory(sessionId);
-
-        if (messages.isEmpty()) {
-            log.warn("⚠️ No messages found for session {}", sessionId);
+    @GetMapping(value="/history/{sessionId}", produces=MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> history(@PathVariable @NotBlank @Size(max=64) String sessionId, Principal principal) {
+        try {
+            List<Message> messages = chatService.getHistory(sessionId, principal.getName());
+            return ResponseEntity.ok(messages);
+        } catch (NoSuchElementException ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Session not found."));
         }
-        return ResponseEntity.ok(messages);
     }
 
-    /** 📜 Handle missing sessionId in URL for history (return 400 instead of 404) */
-    @GetMapping(value = "/history", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, String>> historyMissing() {
-        log.warn("⚠️ History endpoint called without sessionId");
+    @GetMapping(value="/history", produces=MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String,String>> historyMissing() {
         return ResponseEntity.badRequest().body(Map.of("error", "Missing sessionId in path"));
     }
 
-    /** 💬 Chat endpoint for message exchange */
     public static class ChatRequest {
-        @NotBlank
-        @Size(max = 64)
-        public String sessionId;
-
-        @NotBlank
-        @Size(max = 8000)
-        public String message;
-
-        public String getSessionId() { return sessionId; }
-        public void setSessionId(String sessionId) { this.sessionId = sessionId; }
-
-        public String getMessage() { return message; }
-        public void setMessage(String message) { this.message = message; }
+        @NotBlank @Size(max=64) public String sessionId;
+        @NotBlank @Size(max=8000) public String message;
+        public String getSessionId(){return sessionId;}
+        public void setSessionId(String value){sessionId=value;}
+        public String getMessage(){return message;}
+        public void setMessage(String value){message=value;}
     }
 
-    @PostMapping(value = "/chat", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, String>> chat(@Valid @RequestBody ChatRequest request) {
-        log.info("Chat request received for session {}", request.sessionId);
+    @PostMapping(value="/chat", consumes=MediaType.APPLICATION_JSON_VALUE, produces=MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String,String>> chat(@Valid @RequestBody ChatRequest request, Principal principal) {
         try {
-            String reply = chatService.sendMessage(request.sessionId, request.message);
-            return ResponseEntity.ok(Map.of("reply", reply));
-        } catch (NoSuchElementException e) {
-            log.warn("⚠️ Chat failed - session not found: {}", request.sessionId);
+            return ResponseEntity.ok(Map.of("reply", chatService.sendMessage(
+                    request.sessionId, request.message, principal.getName())));
+        } catch (NoSuchElementException ex) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("reply", "Session not found."));
-        } catch (IllegalArgumentException e) {
-            log.error("❌ Chat failed - invalid request: {}", e.getMessage());
+        } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("reply", "Invalid request."));
-        } catch (IllegalStateException e) {
-            log.warn("AI service unavailable for session {}", request.sessionId);
+        } catch (IllegalStateException ex) {
+            log.warn("AI service unavailable for account {}", principal.getName());
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("reply", "The AI service is temporarily unavailable. Please try again later."));
-        } catch (Exception e) {
-            log.error("Chat failed unexpectedly for session {}", request.sessionId, e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("reply", "Server error."));
         }
     }
 
-    /** 🗑 Delete chat session */
     @DeleteMapping("/delete/{sessionId}")
-    public ResponseEntity<Map<String, String>> deleteChat(@PathVariable String sessionId) {
-        if (sessionId == null || sessionId.isEmpty()) {
-            log.warn("❌ Delete request received with missing sessionId");
-            return ResponseEntity.badRequest().body(Map.of("status", "failed", "message", "Missing sessionId"));
-        }
-
-        log.info("🗑 Request to delete chat [{}]", sessionId);
-        try {
-            boolean deleted = chatService.deleteSession(sessionId);
-
-            if (deleted) {
-                log.info("✅ Chat deleted successfully [{}]", sessionId);
-                return ResponseEntity.ok(Map.of("status", "success", "message", "Chat deleted successfully"));
-            } else {
-                log.warn("⚠️ Chat not found or already deleted [{}]", sessionId);
-                return ResponseEntity.status(404).body(Map.of("status", "failed", "message", "Chat not found"));
-            }
-        } catch (Exception e) {
-            // Log the exception with stack trace for diagnosis, but return a safe message to the client
-            log.error("🔥 Failed to delete chat [{}]: {}", sessionId, e.getMessage(), e);
-            Map<String, String> body = new HashMap<>();
-            body.put("status", "failed");
-            body.put("message", "Server error while deleting chat");
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
-        }
+    public ResponseEntity<Map<String,String>> deleteChat(
+            @PathVariable @NotBlank @Size(max=64) String sessionId, Principal principal) {
+        boolean deleted = chatService.deleteSession(sessionId, principal.getName());
+        if (!deleted) return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("status","failed","message","Chat not found"));
+        return ResponseEntity.ok(Map.of("status","success","message","Chat deleted successfully"));
     }
 
-    /** 🗑 Handle delete without sessionId in path */
-    @DeleteMapping(value = "/delete", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, String>> deleteMissing() {
-        log.warn("⚠️ Delete endpoint called without sessionId");
-        return ResponseEntity.badRequest().body(Map.of("status", "failed", "message", "Missing sessionId"));
+    @DeleteMapping(value="/delete", produces=MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String,String>> deleteMissing() {
+        return ResponseEntity.badRequest().body(Map.of("status","failed","message","Missing sessionId"));
     }
 
-    public record RenameRequest(@NotBlank @Size(max = 80) String title) {}
+    public record RenameRequest(@NotBlank @Size(max=80) String title) {}
 
     @PostMapping("/rename/{sessionId}")
     public ResponseEntity<?> renameChatSession(
-            @PathVariable @NotBlank @Size(max = 64) String sessionId,
-            @Valid @RequestBody RenameRequest body) {
+            @PathVariable @NotBlank @Size(max=64) String sessionId,
+            @Valid @RequestBody RenameRequest body, Principal principal) {
         try {
-            chatService.renameSession(sessionId, body.title());
+            chatService.renameSession(sessionId, body.title().trim(), principal.getName());
             return ResponseEntity.ok().build();
-        } catch (NoSuchElementException e) {
+        } catch (NoSuchElementException ex) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Session not found."));
         }
     }
-
 }
