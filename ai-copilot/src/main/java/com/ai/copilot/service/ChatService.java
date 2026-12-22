@@ -77,7 +77,7 @@ public class ChatService {
         userMsg.setTimestamp(Instant.now());
         messageRepository.save(userMsg);
 
-        log.info("💬 User message saved [{}]: {}", sessionId, userContent);
+        log.debug("User message saved for session {}", sessionId);
 
         // Call Gemini API
         String aiResponse = callGemini(userContent);
@@ -90,7 +90,7 @@ public class ChatService {
         aiMsg.setTimestamp(Instant.now());
         messageRepository.save(aiMsg);
 
-        log.info("🤖 AI response saved [{}]: {}", sessionId, aiResponse);
+        log.debug("AI response saved for session {}", sessionId);
         return aiResponse;
     }
 
@@ -113,7 +113,8 @@ public class ChatService {
             return "[DEV MODE] Echo: " + prompt;
         }
 
-        String urlWithKey = apiUrl + "?key=" + apiKey;
+        // Keep credentials out of URLs, which may be captured by HTTP access logs.
+        String requestUrl = apiUrl;
 
         Map<String, Object> textPart = Map.of("text", prompt);
         Map<String, Object> content = Map.of("parts", List.of(textPart));
@@ -121,11 +122,12 @@ public class ChatService {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("x-goog-api-key", apiKey);
 
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
         try {
-            Map<String, Object> response = restTemplate.postForObject(urlWithKey, entity, Map.class);
+            Map<String, Object> response = restTemplate.postForObject(requestUrl, entity, Map.class);
 
             if (response == null || !response.containsKey("candidates")) {
                 log.error("❌ No valid response from Gemini API");
