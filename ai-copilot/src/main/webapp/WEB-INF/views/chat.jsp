@@ -460,7 +460,7 @@ async function loadChatSessions(){
 
 async function updateSessionTitle(sessionId, newTitle) {
   try {
-    const res = await fetch(`/api/copilot/rename/${sessionId}`, {
+    const res = await secureFetch(`/api/copilot/rename/${sessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: newTitle })
@@ -489,7 +489,7 @@ function highlightActiveChat(){ document.querySelectorAll('.chat-item').forEach(
 // ========== Create chat ==========
 async function createNewChat(){
     try{
-        const res = await fetch('/api/copilot/new', { method:'POST' });
+        const res = await secureFetch('/api/copilot/new', { method:'POST' });
         if (!res.ok) throw new Error(`Create failed: ${res.status}`);
         const data = await res.json();
         activeSessionId = data.sessionId;
@@ -512,7 +512,7 @@ async function selectChat(sessionId){
     if (!preserve) clearMessages(); else justCreatedSessionId = null;
 
     try{
-        const res = await fetch('/api/copilot/history/' + encodeURIComponent(sessionId));
+        const res = await secureFetch('/api/copilot/history/' + encodeURIComponent(sessionId));
         if (!res.ok) throw new Error(`Failed to load history: ${res.status}`);
         const messages = await res.json();
         if (!messages || messages.length === 0){
@@ -542,7 +542,7 @@ async function selectChat(sessionId){
 async function deleteChat(sessionId){
     if (!sessionId) return showToast('Invalid session');
     try{
-        const res = await fetch('/api/copilot/delete/' + encodeURIComponent(sessionId), { method:'DELETE' });
+        const res = await secureFetch('/api/copilot/delete/' + encodeURIComponent(sessionId), { method:'DELETE' });
         if (!res.ok) throw new Error(`Delete failed: ${res.status}`);
         if (sessionId === activeSessionId){ clearMessages(); activeSessionId = null; localStorage.removeItem('activeSessionId'); showWelcome(); }
         await loadChatSessions(); showToast('Chat deleted');
@@ -580,7 +580,7 @@ async function sendMessage() {
     document.getElementById('sendBtn').disabled = true;
     showTyping();
 
-    const res = await fetch('/api/copilot/chat', {
+    const res = await secureFetch('/api/copilot/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
