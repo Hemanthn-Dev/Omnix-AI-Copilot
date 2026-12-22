@@ -42,7 +42,10 @@ public class ChatSession {
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
 
-    public String getOwnerUsername() { return ownerUsername; }\n    public void setOwnerUsername(String ownerUsername) { this.ownerUsername = ownerUsername; }\n\n    public Instant getCreatedAt() { return createdAt; }
+    public String getOwnerUsername() { return ownerUsername; }
+    public void setOwnerUsername(String ownerUsername) { this.ownerUsername = ownerUsername; }
+
+    public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 
     // ===== Debug Log Helper =====
