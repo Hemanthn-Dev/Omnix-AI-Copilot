@@ -12,6 +12,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 
 import java.time.Instant;
 
@@ -24,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@WithMockUser(username = "alice")
 public class ChatControllerWebTest {
 
     private final MockMvc mockMvc;
@@ -47,6 +51,7 @@ public class ChatControllerWebTest {
         session = new ChatSession();
         session.setSessionId("test-session-123");
         session.setTitle("Test Session");
+        session.setOwnerUsername("alice");
         session.setCreatedAt(Instant.now());
         chatSessionRepository.save(session);
 
@@ -83,7 +88,7 @@ public class ChatControllerWebTest {
 
     @Test
     void deleteWithoutSessionIdReturnsBadRequest() throws Exception {
-        mockMvc.perform(delete("/api/copilot/delete")
+        mockMvc.perform(delete("/api/copilot/delete").with(csrf())
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("Missing sessionId")));
@@ -93,7 +98,7 @@ public class ChatControllerWebTest {
     void deleteWithSessionIdDeletes() throws Exception {
         // ensure session exists
         String sid = session.getSessionId();
-        mockMvc.perform(delete("/api/copilot/delete/" + sid)
+        mockMvc.perform(delete("/api/copilot/delete/" + sid).with(csrf())
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
@@ -106,7 +111,7 @@ public class ChatControllerWebTest {
     }
     @Test
     void chatRejectsBlankMessage() throws Exception {
-        mockMvc.perform(post("/api/copilot/chat")
+        mockMvc.perform(post("/api/copilot/chat").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sessionId\":\"test-session-123\",\"message\":\"   \"}"))
                 .andExpect(status().isBadRequest());
@@ -114,7 +119,7 @@ public class ChatControllerWebTest {
 
     @Test
     void renameRejectsBlankTitle() throws Exception {
-        mockMvc.perform(post("/api/copilot/rename/" + session.getSessionId())
+        mockMvc.perform(post("/api/copilot/rename/" + session.getSessionId()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"   \"}"))
                 .andExpect(status().isBadRequest());
