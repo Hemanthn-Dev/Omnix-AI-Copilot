@@ -10,7 +10,7 @@ h1{margin:0 0 8px}p{color:#64748b}label{display:block;margin:18px 0 6px;font-wei
 button{width:100%;margin-top:22px;padding:12px;border:0;border-radius:9px;background:#1677ed;color:white;font-weight:700;font-size:16px;cursor:pointer}
 .error{color:#b91c1c;font-size:13px}.muted{text-align:center;margin-top:20px}
 </style></head><body><main class="card"><h1>Create your account</h1><p>Your chats will be private to your account.</p>
-<form:form method="post" action="/register" modelAttribute="form"><sec:csrfInput />
+<form:form method="post" action="/register" modelAttribute="form">
 <label for="username">Username</label><form:input path="username" id="username" autocomplete="username" maxlength="40"/><form:errors path="username" cssClass="error"/>
 <label for="password">Password</label><form:password path="password" id="password" autocomplete="new-password"/><form:errors path="password" cssClass="error"/>
 <button type="submit">Create account</button></form:form>
