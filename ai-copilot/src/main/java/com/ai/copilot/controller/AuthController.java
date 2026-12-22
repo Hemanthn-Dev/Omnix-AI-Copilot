@@ -11,6 +11,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import java.nio.charset.StandardCharsets;
 
 @Controller
 public class AuthController {
@@ -45,7 +46,7 @@ public class AuthController {
     @PostMapping("/register")
     public String register(@Valid @ModelAttribute("form") RegistrationForm form,
                            BindingResult errors, RedirectAttributes redirect) {
-        if (!errors.hasErrors() && users.existsByUsername(form.getUsername().trim())) {
+        if (!errors.hasErrors() && form.getPassword().getBytes(StandardCharsets.UTF_8).length > 72) {\n            errors.rejectValue("password", "tooLong", "Password must be at most 72 UTF-8 bytes.");\n        }\n        if (!errors.hasErrors() && users.existsByUsername(form.getUsername().trim())) {
             errors.rejectValue("username", "duplicate", "That username is already taken.");
         }
         if (errors.hasErrors()) return "register";
