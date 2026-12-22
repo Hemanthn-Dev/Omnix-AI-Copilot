@@ -18,6 +18,7 @@ import java.time.Instant;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -102,5 +103,20 @@ public class ChatControllerWebTest {
         org.junit.jupiter.api.Assertions.assertFalse(chatSessionRepository.findBySessionId(sid).isPresent());
         // Verify messages removed
         org.junit.jupiter.api.Assertions.assertTrue(messageRepository.findBySessionIdOrderByTimestampAsc(sid).isEmpty());
+    }
+    @Test
+    void chatRejectsBlankMessage() throws Exception {
+        mockMvc.perform(post("/api/copilot/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":\"test-session-123\",\"message\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void renameRejectsBlankTitle() throws Exception {
+        mockMvc.perform(post("/api/copilot/rename/" + session.getSessionId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"   \"}"))
+                .andExpect(status().isBadRequest());
     }
 }
