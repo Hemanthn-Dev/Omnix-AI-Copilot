@@ -109,8 +109,8 @@ public class ChatService {
     /** 🤖 Call Gemini API with safety and debug logging */
     private String callGemini(String prompt) {
         if (apiKey == null || apiKey.isBlank()) {
-            log.warn("⚠️ No API key found — returning mock response");
-            return "[DEV MODE] Echo: " + prompt;
+            log.error("Gemini API key is not configured");
+            throw new IllegalStateException("AI service is not configured");
         }
 
         // Keep credentials out of URLs, which may be captured by HTTP access logs.
@@ -122,6 +122,7 @@ public class ChatService {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("x-goog-api-key", apiKey);
         headers.set("x-goog-api-key", apiKey);
 
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
@@ -147,12 +148,12 @@ public class ChatService {
             List<Map<String, Object>> partsResp = (List<Map<String, Object>>) contentResp.get("parts");
             String reply = String.valueOf(partsResp.get(0).get("text"));
 
-            log.debug("✅ Gemini API reply: {}", reply);
+            log.debug("Gemini API response received");
             return reply;
 
         } catch (Exception e) {
-            log.error("🔥 Error calling Gemini API: {}", e.getMessage(), e);
-            return "Error calling Gemini API: " + e.getMessage();
+            log.error("Gemini API request failed", e);
+            throw new IllegalStateException("AI service request failed", e);
         }
     }
 
