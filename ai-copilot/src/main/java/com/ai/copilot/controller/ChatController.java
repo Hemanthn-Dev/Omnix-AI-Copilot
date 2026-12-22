@@ -4,6 +4,9 @@ import com.ai.copilot.dto.SessionSummary;
 import com.ai.copilot.entity.ChatSession;
 import com.ai.copilot.entity.Message;
 import com.ai.copilot.service.ChatService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -81,7 +84,7 @@ public class ChatController {
     }
 
     @PostMapping(value = "/chat", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, String>> chat(@RequestBody ChatRequest request) {
+    public ResponseEntity<Map<String, String>> chat(@Valid @RequestBody ChatRequest request) {
         if (request == null || request.sessionId == null || request.message == null) {
             log.error("❌ Invalid chat request received: {}", request);
             return ResponseEntity.badRequest().body(Map.of("reply", "Invalid request."));
