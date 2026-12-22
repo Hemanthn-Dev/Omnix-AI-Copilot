@@ -73,7 +73,12 @@ public class ChatController {
 
     /** 💬 Chat endpoint for message exchange */
     public static class ChatRequest {
+        @NotBlank
+        @Size(max = 64)
         public String sessionId;
+
+        @NotBlank
+        @Size(max = 8000)
         public String message;
 
         public String getSessionId() { return sessionId; }
@@ -85,12 +90,7 @@ public class ChatController {
 
     @PostMapping(value = "/chat", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, String>> chat(@Valid @RequestBody ChatRequest request) {
-        if (request == null || request.sessionId == null || request.message == null) {
-            log.error("❌ Invalid chat request received: {}", request);
-            return ResponseEntity.badRequest().body(Map.of("reply", "Invalid request."));
-        }
-
-        log.info("💬 Message received [{}]: {}", request.sessionId, request.message);
+        log.info("Chat request received for session {}", request.sessionId);
         try {
             String reply = chatService.sendMessage(request.sessionId, request.message);
             return ResponseEntity.ok(Map.of("reply", reply));
@@ -100,8 +100,12 @@ public class ChatController {
         } catch (IllegalArgumentException e) {
             log.error("❌ Chat failed - invalid request: {}", e.getMessage());
             return ResponseEntity.badRequest().body(Map.of("reply", "Invalid request."));
+        } catch (IllegalStateException e) {
+            log.warn("AI service unavailable for session {}", request.sessionId);
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("reply", "The AI service is temporarily unavailable. Please try again later."));
         } catch (Exception e) {
-            log.error("🔥 Chat failed unexpectedly: {}", e.getMessage(), e);
+            log.error("Chat failed unexpectedly for session {}", request.sessionId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("reply", "Server error."));
         }
     }
@@ -131,8 +135,6 @@ public class ChatController {
             Map<String, String> body = new HashMap<>();
             body.put("status", "failed");
             body.put("message", "Server error while deleting chat");
-            // include error detail to assist debugging (dev-only)
-            body.put("error", e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
         }
     }
@@ -144,11 +146,18 @@ public class ChatController {
         return ResponseEntity.badRequest().body(Map.of("status", "failed", "message", "Missing sessionId"));
     }
 
+    public record RenameRequest(@NotBlank @Size(max = 80) String title) {}
+
     @PostMapping("/rename/{sessionId}")
-    public ResponseEntity<?> renameChatSession(@PathVariable String sessionId, @RequestBody Map<String, String> body) {
-        String title = body.get("title");
-        chatService.renameSession(sessionId, title);
-        return ResponseEntity.ok().build();
+    public ResponseEntity<?> renameChatSession(
+            @PathVariable @NotBlank @Size(max = 64) String sessionId,
+            @Valid @RequestBody RenameRequest body) {
+        try {
+            chatService.renameSession(sessionId, body.title());
+            return ResponseEntity.ok().build();
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Session not found."));
+        }
     }
 
 }
