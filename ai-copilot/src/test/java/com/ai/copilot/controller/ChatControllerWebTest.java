@@ -70,7 +70,6 @@ public class ChatControllerWebTest {
     }
 
     @Test
-    @Test
     void unauthenticatedApiRequestReturnsUnauthorized() throws Exception {
         mockMvc.perform(get("/api/copilot/sessions").with(anonymous()))
                 .andExpect(status().isUnauthorized());
@@ -102,6 +101,7 @@ public class ChatControllerWebTest {
                 chatSessionRepository.findBySessionIdAndOwnerUsername(other.getSessionId(), "bob").isPresent());
     }
 
+    @Test
     void historyWithSessionIdReturnsMessages() throws Exception {
         mockMvc.perform(get("/api/copilot/history/" + session.getSessionId())
                         .accept(MediaType.APPLICATION_JSON))
