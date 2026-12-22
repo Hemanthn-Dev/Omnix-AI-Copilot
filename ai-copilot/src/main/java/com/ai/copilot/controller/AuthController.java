@@ -40,7 +40,7 @@ public class AuthController {
     public String login() { return "login"; }
 
     @GetMapping("/register")
-    public String registerPage() { return "register"; }
+    public String registerPage(@ModelAttribute("form") RegistrationForm form) { return "register"; }
 
     @PostMapping("/register")
     public String register(@Valid @ModelAttribute("form") RegistrationForm form,
