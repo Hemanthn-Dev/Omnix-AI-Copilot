@@ -1,9 +1,11 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" isELIgnored="true"%>
+<%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
     <title>Omnix — AI CoPilot</title>
+    <sec:csrfMetaTags />
 
     <!-- Highlight.js style + libs for markdown and sanitization -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css">
@@ -297,6 +299,7 @@
     </div>
     <div class="header-actions">
         <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">☰ Open Sidebar</button>
+        <form method="post" action="/logout" style="display:inline;margin-left:8px;"><sec:csrfInput /><button class="sidebar-toggle" type="submit">Sign out</button></form>
     </div>
 </header>
 
@@ -337,6 +340,16 @@
 <div id="toast" style="display:none; position:fixed; right:20px; bottom:18px; background:#111; color:#fff; padding:10px 14px; border-radius:10px;"></div>
 
 <script>
+// Include the session CSRF token on every state-changing same-origin request.
+async function secureFetch(url, options = {}) {
+    const headers = new Headers(options.headers || {});
+    const token = document.querySelector('meta[name="_csrf"]')?.content;
+    const header = document.querySelector('meta[name="_csrf_header"]')?.content;
+    const method = (options.method || "GET").toUpperCase();
+    if (token && header && !["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) headers.set(header, token);
+    return window.fetch(url, { ...options, headers, credentials: "same-origin" });
+}
+
 // ========== State ==========
 let activeSessionId = null;
 let justCreatedSessionId = null;
@@ -435,7 +448,7 @@ async function loadChatSessions(){
     if (!list) return;
     list.innerHTML = '';
     try{
-        const res = await fetch('/api/copilot/sessions');
+        const res = await secureFetch('/api/copilot/sessions');
         if (!res.ok) throw new Error(`Failed: ${res.status}`);
         const sessions = await res.json();
         const validSessions = (sessions || []).filter(s => s && s.sessionId);
