@@ -102,6 +102,38 @@ public class ChatControllerWebTest {
     }
 
     @Test
+    @Test
+    void userCannotRenameAnotherUsersSession() throws Exception {
+        ChatSession other = new ChatSession();
+        other.setSessionId("private-to-bob-rename");
+        other.setTitle("Bob private chat");
+        other.setOwnerUsername("bob");
+        other.setCreatedAt(Instant.now());
+        chatSessionRepository.save(other);
+        mockMvc.perform(post("/api/copilot/rename/" + other.getSessionId()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Changed by Alice\"}"))
+                .andExpect(status().isNotFound());
+        org.junit.jupiter.api.Assertions.assertEquals("Bob private chat",
+                chatSessionRepository.findBySessionIdAndOwnerUsername(other.getSessionId(), "bob").orElseThrow().getTitle());
+    }
+
+    @Test
+    void userCannotSendMessageToAnotherUsersSession() throws Exception {
+        ChatSession other = new ChatSession();
+        other.setSessionId("private-to-bob-chat");
+        other.setTitle("Bob private chat");
+        other.setOwnerUsername("bob");
+        other.setCreatedAt(Instant.now());
+        chatSessionRepository.save(other);
+        mockMvc.perform(post("/api/copilot/chat").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":\"private-to-bob-chat\",\"message\":\"Hello\"}"))
+                .andExpect(status().isNotFound());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                messageRepository.findBySessionIdOrderByTimestampAsc(other.getSessionId()).isEmpty());
+    }
+
     void historyWithSessionIdReturnsMessages() throws Exception {
         mockMvc.perform(get("/api/copilot/history/" + session.getSessionId())
                         .accept(MediaType.APPLICATION_JSON))
